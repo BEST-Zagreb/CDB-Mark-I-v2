@@ -23,6 +23,7 @@ import { CollaborationsSection } from "@/components/collaborations/collaboration
 import { useIsProjectResponsible } from "./hooks/use-is-project-responsible";
 import { AddProjectMembersDialog } from "./components/add-project-members-dialog";
 import { RemoveProjectMembersDialog } from "./components/remove-project-members-dialog";
+import { useProjectMembers } from "./hooks/use-project-members";
 
 export default function ProjectDetailPage() {
   const params = useParams();
@@ -74,12 +75,17 @@ export default function ProjectDetailPage() {
   }, [projectError, router]);
 
   const isSubmitting = isSubmittingProject;
+  const membersQuery = useProjectMembers(projectId, isAdmin && editDialogOpen);
+  const formReady = !isAdminPending && (!isAdmin || membersQuery.isSuccess);
 
   // Transform project to ProjectFormData for FormDialog
   const initialFormData: ProjectFormData | undefined = project
     ? {
         name: project.name,
         frGoal: project.frGoal,
+        responsibleUserIds: isAdmin
+          ? membersQuery.data?.filter((member) => member.role === "Project responsible").map((member) => member.appUserId)
+          : undefined,
       }
     : undefined;
 
@@ -173,12 +179,21 @@ export default function ProjectDetailPage() {
         initialData={initialFormData}
         onSubmit={handleSubmitProject}
         isLoading={isSubmitting}
+        submitDisabled={!formReady}
       >
-        {(formProps) => (
+        {(formProps) => !formReady ? (
+          membersQuery.isError ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>Could not load project responsibles.</p>
+              <Button type="button" variant="outline" onClick={() => membersQuery.refetch()}>Retry</Button>
+            </div>
+          ) : <BlocksWaveLoader size={48} className="mx-auto" />
+        ) : (
           <ProjectForm
             initialData={formProps.initialData}
             onSubmit={formProps.onSubmit}
             isLoading={formProps.isLoading}
+            canManageResponsibles={isAdmin}
           />
         )}
       </FormDialog>

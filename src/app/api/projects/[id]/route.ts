@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { projectMembers, projects } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { updateProjectSchema, type Project } from "@/types/project";
+import { ProjectResponsiblesError, setProjectResponsibles } from "@/lib/project-responsibles";
 import {
   getAuthContext,
   getProjectRole,
@@ -125,6 +126,13 @@ export async function PUT(
     // Validate the request body
     const validatedData = updateProjectSchema.parse(body);
 
+    if (validatedData.responsibleUserIds !== undefined && !ctx.isAdmin) {
+      return NextResponse.json(
+        { error: "Only administrators can change project responsibles" },
+        { status: 403 }
+      );
+    }
+
     // Check if project exists
     const checkResult = await db
       .select()
@@ -148,14 +156,17 @@ export async function PUT(
       updateData.frGoal = validatedData.frGoal;
     }
 
-    // Perform the update
-    const result = await db
-      .update(projects)
-      .set(updateData)
-      .where(eq(projects.id, projectId))
-      .returning();
-
-    const updatedProject = result[0];
+    // Metadata and membership changes must either both succeed or both roll back.
+    const updatedProject = await db.transaction(async (tx) => {
+      if (validatedData.responsibleUserIds !== undefined) {
+        await setProjectResponsibles(tx, projectId, validatedData.responsibleUserIds);
+      }
+      const [updated] = await tx.update(projects)
+        .set(updateData)
+        .where(eq(projects.id, projectId))
+        .returning();
+      return updated;
+    });
 
     const formattedProject: Project = {
       id: updatedProject.id,
@@ -167,6 +178,9 @@ export async function PUT(
 
     return NextResponse.json(formattedProject);
   } catch (error) {
+    if (error instanceof ProjectResponsiblesError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("Error updating project:", error);
 
     if (error instanceof Error && error.name === "ZodError") {

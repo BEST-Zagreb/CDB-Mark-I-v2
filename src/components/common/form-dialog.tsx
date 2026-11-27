@@ -17,6 +17,7 @@ interface FormDialogProps<T = Record<string, unknown>> {
   initialData?: T;
   onSubmit: (data: T) => Promise<void>;
   isLoading?: boolean;
+  submitDisabled?: boolean;
   children: (props: {
     initialData?: T;
     onSubmit: (data: T) => Promise<void>;
@@ -31,6 +32,7 @@ export function FormDialog<T = Record<string, unknown>>({
   initialData,
   onSubmit,
   isLoading = false,
+  submitDisabled = false,
   children,
 }: FormDialogProps<T>) {
   const isEditing = !!initialData;
@@ -75,7 +77,7 @@ export function FormDialog<T = Record<string, unknown>>({
             Cancel
           </Button>
 
-          <Button type="submit" disabled={isLoading} form="form-dialog-form">
+          <Button type="submit" disabled={isLoading || submitDisabled} form="form-dialog-form">
             {isLoading ? "Saving..." : isEditing ? "Update" : "Create"}
           </Button>
         </div>

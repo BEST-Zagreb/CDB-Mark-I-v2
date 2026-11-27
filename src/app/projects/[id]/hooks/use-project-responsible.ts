@@ -28,7 +28,7 @@ export function useProjectResponsible(projectId: number) {
       if (!res.ok) return null;
 
       const data: ProjectMembersResponse = await res.json();
-      return data.items[0]?.fullName ?? null;
+      return data.items.map((member) => member.fullName).join(", ") || null;
     },
     enabled: !!projectId,
   });

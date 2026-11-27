@@ -76,7 +76,7 @@ export function ProjectDetailsSection({
 
           <div className="flex-1">
             <label className="text-sm font-medium text-muted-foreground">
-              Project Responsible
+              Project Responsibles
             </label>
             <p className="mt-1 text-sm">
               {projectResponsibleName && projectResponsibleName.trim() !== ""

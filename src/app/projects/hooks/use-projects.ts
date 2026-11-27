@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { projectService } from "@/services/project.service";
 import { CreateProjectData, UpdateProjectData } from "@/types/project";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 // Query keys
 export const projectKeys = {
@@ -44,8 +45,7 @@ export function useCreateProject() {
       toast.success("Project created successfully");
     },
     onError: (error: unknown) => {
-      const message =
-        error instanceof Error ? error.message : "Failed to create project";
+      const message = getErrorMessage(error);
       toast.error(message);
     },
   });
@@ -60,6 +60,10 @@ export function useUpdateProject() {
     onSuccess: (updatedProject) => {
       queryClient.invalidateQueries({ queryKey: projectKeys.all });
       if (updatedProject?.id) {
+        queryClient.invalidateQueries({ queryKey: ["projectMembers", updatedProject.id] });
+        queryClient.invalidateQueries({ queryKey: ["projectResponsible", updatedProject.id] });
+        queryClient.invalidateQueries({ queryKey: ["isProjectResponsible", updatedProject.id] });
+        queryClient.invalidateQueries({ queryKey: ["permissions"] });
         queryClient.setQueryData(
           projectKeys.detail(updatedProject.id),
           updatedProject
@@ -68,8 +72,7 @@ export function useUpdateProject() {
       toast.success("Project updated successfully");
     },
     onError: (error: unknown) => {
-      const message =
-        error instanceof Error ? error.message : "Failed to update project";
+      const message = getErrorMessage(error);
       toast.error(message);
     },
   });

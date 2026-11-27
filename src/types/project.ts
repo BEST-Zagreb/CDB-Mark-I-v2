@@ -32,17 +32,24 @@ export const projectSchema = z.object({
 });
 
 // Schema for creating a new project
+const responsibleUserIdsSchema = z
+  .array(z.string().trim().min(1))
+  .min(1, "Select at least one project responsible")
+  .refine((ids) => new Set(ids).size === ids.length, "Select each person only once");
+
 export const createProjectSchema = projectSchema.extend({
-  responsibleUserId: z.string().min(1, "Project responsible is required"),
+  responsibleUserIds: responsibleUserIdsSchema,
 });
 
 // Schema for updating a project
-export const updateProjectSchema = projectSchema.partial();
+export const updateProjectSchema = projectSchema.partial().extend({
+  responsibleUserIds: responsibleUserIdsSchema.optional(),
+});
 
 // Schema for project form data
-// Form can include responsibleUserId (required only on create)
+// Responsibility changes are available to administrators only.
 export type ProjectFormData = z.infer<typeof projectSchema> & {
-  responsibleUserId?: string;
+  responsibleUserIds?: string[];
 };
 
 

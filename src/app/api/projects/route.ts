@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { appUsers, projectMembers, projects } from "@/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { projects } from "@/db/schema";
+import { desc, sql } from "drizzle-orm";
 import { inArray } from "drizzle-orm";
 import { createProjectSchema, type Project } from "@/types/project";
 import { checkIsAdmin } from "@/lib/server-auth";
 import { getAuthContext, getTeamMemberProjectIds, isResponsibleOnAnyProject } from "@/lib/rbac";
+import { ProjectResponsiblesError, setProjectResponsibles } from "@/lib/project-responsibles";
 
 const parseDate = (dateStr: string | null): Date | null => {
   if (!dateStr || dateStr === "null") return null;
@@ -76,22 +77,11 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    // Validate the request body (expects responsibleUserId here)
-    const validatedData = createProjectSchema.parse(body);
-
-    // Optional: verify responsible user exists and is not locked
-    const [responsible] = await db
-      .select({ id: appUsers.id, isLocked: appUsers.isLocked })
-      .from(appUsers)
-      .where(eq(appUsers.id, validatedData.responsibleUserId))
-      .limit(1);
-
-    if (!responsible || responsible.isLocked) {
-      return NextResponse.json(
-        { error: "Invalid project responsible user" },
-        { status: 400 }
-      );
+    // Accept the previous single-person create payload during client rollouts.
+    if (body?.responsibleUserIds === undefined && typeof body?.responsibleUserId === "string") {
+      body.responsibleUserIds = [body.responsibleUserId];
     }
+    const validatedData = createProjectSchema.parse(body);
 
     const now = new Date().toISOString();
 
@@ -100,7 +90,7 @@ export async function POST(request: NextRequest) {
         .insert(projects)
         .values({
           name: validatedData.name,
-          frGoal: validatedData.frGoal || null,
+          frGoal: validatedData.frGoal ?? null,
           createdAt: now,
           updatedAt: now,
         })
@@ -112,11 +102,7 @@ export async function POST(request: NextRequest) {
 
       const project = inserted[0];
 
-      await tx.insert(projectMembers).values({
-        projectId: project.id!,
-        appUserId: validatedData.responsibleUserId,
-        role: "Project responsible",
-      });
+      await setProjectResponsibles(tx, project.id, validatedData.responsibleUserIds);
 
       return project;
     });
@@ -131,6 +117,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(formattedProject, { status: 201 });
   } catch (error) {
+    if (error instanceof ProjectResponsiblesError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("Error creating project:", error);
 
     if (error instanceof Error && error.name === "ZodError") {

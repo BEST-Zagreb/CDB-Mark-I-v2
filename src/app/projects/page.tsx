@@ -16,6 +16,7 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Project, ProjectFormData } from "@/types/project";
 import { Suspense } from "react";
+import { useProjectMembers } from "./[id]/hooks/use-project-members";
 
 export default function ProjectsPage() {
   const isMobile = useIsMobile();
@@ -53,11 +54,17 @@ export default function ProjectsPage() {
     isSubmitting,
   } = useProjectOperations();
 
-  // Transform editingProject to ProjectFormData for FormDialog
+  const membersQuery = useProjectMembers(editingProject?.id ?? 0, isAdmin && dialogOpen);
+  const formReady = !isAdminPending && (!isAdmin || !editingProject || membersQuery.isSuccess);
+
+  // Load existing responsibilities before mounting the edit form.
   const initialFormData: ProjectFormData | undefined = editingProject
     ? {
         name: editingProject.name,
         frGoal: editingProject.frGoal,
+        responsibleUserIds: isAdmin
+          ? membersQuery.data?.filter((member) => member.role === "Project responsible").map((member) => member.appUserId)
+          : undefined,
       }
     : undefined;
 
@@ -123,12 +130,21 @@ export default function ProjectsPage() {
         initialData={initialFormData}
         onSubmit={handleSubmitProject}
         isLoading={isSubmitting}
+        submitDisabled={!formReady}
       >
-        {(formProps) => (
+        {(formProps) => !formReady ? (
+          membersQuery.isError ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>Could not load project responsibles.</p>
+              <Button type="button" variant="outline" onClick={() => membersQuery.refetch()}>Retry</Button>
+            </div>
+          ) : <BlocksWaveLoader size={48} className="mx-auto" />
+        ) : (
           <ProjectForm
             initialData={formProps.initialData}
             onSubmit={formProps.onSubmit}
             isLoading={formProps.isLoading}
+            canManageResponsibles={isAdmin}
           />
         )}
       </FormDialog>

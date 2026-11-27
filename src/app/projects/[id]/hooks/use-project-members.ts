@@ -9,13 +9,13 @@ export const projectMemberKeys = {
     [...projectMemberKeys.all, projectId] as const,
 };
 
-export function useProjectMembers(projectId: number) {
+export function useProjectMembers(projectId: number, enabled = true) {
   return useQuery({
     queryKey: projectMemberKeys.byProject(projectId),
     queryFn: async () => {
       const data = await projectMemberService.getByProject(projectId);
       return data.items;
     },
-    enabled: !!projectId,
+    enabled: !!projectId && enabled,
   });
 }

@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -18,12 +19,16 @@ import {
 } from "@/types/project";
 
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  MultiSelect,
+  MultiSelectContent,
+  MultiSelectGroup,
+  MultiSelectItem,
+  MultiSelectTrigger,
+  MultiSelectValue,
+} from "@/components/ui/multi-select";
+
+import { Button } from "@/components/ui/button";
+import { getErrorMessage } from "@/lib/utils";
 
 import { useUsers } from "@/app/users/hooks/use-users";
 
@@ -34,27 +39,35 @@ interface ProjectFormProps {
   initialData?: ProjectFormData | null;
   onSubmit: (data: ProjectFormData) => Promise<void>;
   isLoading?: boolean;
+  canManageResponsibles?: boolean;
 }
 
 export function ProjectForm({
   initialData,
   onSubmit,
   isLoading = false,
+  canManageResponsibles = false,
 }: ProjectFormProps) {
-  const schema = initialData ? projectSchema : createProjectSchema;
+  const schema = canManageResponsibles ? createProjectSchema : projectSchema;
   const form = useForm<ProjectFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: initialData?.name || "",
-      frGoal: initialData?.frGoal || null,
-      responsibleUserId: "",
+      frGoal: initialData?.frGoal ?? null,
+      responsibleUserIds: initialData?.responsibleUserIds ?? [],
     },
   });
 
-  const { data: users = [], isLoading: isLoadingUsers } = useUsers();
-  const selectableUsers = users.filter((u) => !u.isLocked);
+  const usersQuery = useUsers();
+  const originalResponsibleIds = new Set(initialData?.responsibleUserIds ?? []);
+  const selectableUsers = (usersQuery.data ?? []).filter((user) => !user.isLocked || originalResponsibleIds.has(user.id));
+  const choicesUnavailable = usersQuery.isLoading || usersQuery.isError;
 
   const handleSubmit = async (data: ProjectFormData) => {
+    if (canManageResponsibles && choicesUnavailable) {
+      form.setError("root", { message: "Wait for the user list to load, or retry loading it." });
+      return;
+    }
     try {
       await onSubmit(data);
       if (!initialData) {
@@ -62,7 +75,7 @@ export function ProjectForm({
         form.reset();
       }
     } catch (error) {
-      console.error("Form submission error:", error);
+      form.setError("root", { message: getErrorMessage(error) });
     }
   };
 
@@ -109,7 +122,7 @@ export function ProjectForm({
                     const value = e.target.value;
                     field.onChange(value ? parseFloat(value) : null);
                   }}
-                  value={field.value || ""}
+                  value={field.value ?? ""}
                   disabled={isLoading}
                 />
               </FormControl>
@@ -118,37 +131,40 @@ export function ProjectForm({
           )}
         />
 
-        {!initialData && (
-        <FormField
-          control={form.control}
-          name="responsibleUserId"
-          render={({ field }) => (
+        {canManageResponsibles && (
+          <FormField control={form.control} name="responsibleUserIds" render={({ field }) => (
             <FormItem>
-              <FormLabel>Project Responsible</FormLabel>
-              <Select
-                value={field.value || ""}
-                onValueChange={field.onChange}
-                disabled={isLoading || isLoadingUsers}
-              >
+              <FormLabel>Project Responsibles</FormLabel>
+              <MultiSelect values={field.value ?? []} onValuesChange={field.onChange}>
                 <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select responsible person" />
-                  </SelectTrigger>
+                  <MultiSelectTrigger className="w-full" disabled={isLoading || choicesUnavailable} onBlur={field.onBlur}>
+                    <MultiSelectValue placeholder={usersQuery.isLoading ? "Loading people..." : "Select responsible people"}
+                      overflowBehavior="wrap" className="min-w-0 flex-1 text-left" clickToRemove={!isLoading} />
+                  </MultiSelectTrigger>
                 </FormControl>
-
-                <SelectContent>
-                  {selectableUsers.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.fullName} ({u.email})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <MultiSelectContent>
+                  <MultiSelectGroup>
+                    {selectableUsers.map((user) => (
+                      <MultiSelectItem key={user.id} value={user.id} keywords={[user.fullName, user.email]} badgeLabel={user.fullName} disabled={isLoading}>
+                        {user.fullName} ({user.email}){user.isLocked ? " (locked)" : ""}
+                      </MultiSelectItem>
+                    ))}
+                  </MultiSelectGroup>
+                </MultiSelectContent>
+              </MultiSelect>
+              <FormDescription>
+                Select the main organiser and fundraising responsible. People removed from this selection remain project team members.
+              </FormDescription>
+              {usersQuery.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Could not load people. <Button type="button" variant="link" onClick={() => usersQuery.refetch()}>Retry</Button>
+                </p>
+              )}
               <FormMessage />
             </FormItem>
-          )}
-        />
+          )} />
         )}
+        {form.formState.errors.root && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
       </form>
     </Form>
   );
