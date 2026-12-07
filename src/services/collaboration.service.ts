@@ -100,6 +100,7 @@ export const collaborationService = {
       contacted?: boolean;
       letter?: boolean;
       meeting?: boolean | null;
+      comment?: string | null;
     };
     appendComment?: string;
   }): Promise<{ updatedCount: number; missingIds: number[] }> {

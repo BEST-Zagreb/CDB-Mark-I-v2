@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getAuthContext,
-  getResponsibleCompanyIdsByFullName,
+  getEditableCompanyIds,
   getResponsibleProjectIds,
   getTeamMemberProjectIds,
   isResponsibleOnAnyProject,
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       isResponsibleOnAnyProject(ctx.userId),
       getResponsibleProjectIds(ctx.userId),
       getTeamMemberProjectIds(ctx.userId),
-      getResponsibleCompanyIdsByFullName(ctx.fullName),
+      getEditableCompanyIds(ctx.userId, ctx.fullName),
     ]);
 
   const response: PermissionsResponse = {

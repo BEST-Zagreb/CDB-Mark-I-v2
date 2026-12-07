@@ -36,12 +36,12 @@ export const TableActions = memo(function TableActions<T>({
     <TableCell className="text-center">
       <div className="flex justify-center items-center gap-2">
         {showView && (
-          <Button variant="outline" size="icon" onClick={() => onView(item)}>
+          <Button variant="outline" size="icon" aria-label="View" onClick={() => onView(item)}>
             <Eye className="h-4 w-4 text-primary" />
           </Button>
         )}
         {showEdit && (
-          <Button variant="outline" size="icon" onClick={() => onEdit(item)}>
+          <Button variant="outline" size="icon" aria-label="Edit" onClick={() => onEdit(item)}>
             <Pencil className="h-4 w-4 text-primary" />
           </Button>
         )}
@@ -49,6 +49,7 @@ export const TableActions = memo(function TableActions<T>({
           <Button
             variant="outline"
             size="icon"
+            aria-label="Delete"
             onClick={() => onDelete(item)}
             className="text-destructive"
           >

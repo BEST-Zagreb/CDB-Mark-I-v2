@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Project } from "@/types/project";
 import { type TablePreferences } from "@/types/table";
 import { isColumnVisible, getSortIcon } from "@/lib/table-utils";
@@ -38,6 +39,7 @@ export function ProjectsTable({
   onSortColumn,
 }: VirtualizedProjectListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
 
   // Sort projects based on current sort field and direction
   const sortedProjects = useMemo(() => {
@@ -92,12 +94,17 @@ export function ProjectsTable({
   }, [projects, tablePreferences.sortField, tablePreferences.sortDirection]);
 
   // Use virtualization hook
-  const { visibleProjects, rowVirtualizer, hasMore, totalCount, visibleCount } =
+  const { filteredProjects, visibleProjects, rowVirtualizer, hasMore, totalCount, visibleCount } =
     useVirtualizedProjects({
       projects: sortedProjects,
       searchQuery,
       containerRef: containerRef as React.RefObject<HTMLElement>,
     });
+
+  const showActions = !isMobile || filteredProjects.some(project =>
+    (!!onEdit && (!canEdit || canEdit(project))) ||
+    (!!onDelete && (!canDelete || canDelete(project)))
+  );
 
   if (totalCount === 0) {
     return (
@@ -150,8 +157,7 @@ export function ProjectsTable({
                 </TableHead>
               );
             })}
-            {/* Actions - Always visible */}
-            <TableHead className="text-center font-bold">Actions</TableHead>
+            {showActions && <TableHead className="text-center font-bold">Actions</TableHead>}
           </TableRow>
         </TableHeader>
 
@@ -178,6 +184,7 @@ export function ProjectsTable({
                 key={project.id}
                 project={project}
                 tablePreferences={tablePreferences}
+                showActions={showActions}
                 onEdit={onEdit}
                 onDeleteConfirm={onDelete}
                 canEdit={canEdit}

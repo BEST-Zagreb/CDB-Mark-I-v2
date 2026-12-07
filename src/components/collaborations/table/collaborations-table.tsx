@@ -29,6 +29,8 @@ interface VirtualizedCollaborationListProps {
   searchQuery: string;
   tablePreferences: TablePreferences;
   onEdit?: (collaboration: Collaboration) => void;
+  canEdit: (collaboration: Collaboration) => boolean;
+  onEditComment?: (collaboration: Collaboration) => void;
   onDelete?: (collaborationId: number) => Promise<void>;
   onSortColumn: (field: string) => void;
   hiddenColumns?: string[];
@@ -44,6 +46,8 @@ export function CollaborationsTable({
   searchQuery,
   tablePreferences,
   onEdit,
+  canEdit,
+  onEditComment,
   onDelete,
   onSortColumn,
   hiddenColumns = [],
@@ -235,8 +239,9 @@ export function CollaborationsTable({
     ).length;
   }, [visibleColumnsFields, tablePreferences]);
 
+  const showActions = !!(onEdit || onDelete) && filteredCollaborations.some(canEdit);
   const colSpan =
-    (enableRowSelection ? 1 : 0) + 1 /* Actions */ + visibleColumnCount;
+    (enableRowSelection ? 1 : 0) + (showActions ? 1 : 0) + visibleColumnCount;
 
   if (totalCount === 0) {
     return (
@@ -259,8 +264,7 @@ export function CollaborationsTable({
             {enableRowSelection && (
               <TableHead className="w-10 text-center font-bold"></TableHead>
             )}
-            {/* Actions - Always visible */}
-            <TableHead className="text-center font-bold">Actions</TableHead>
+            {showActions && <TableHead className="text-center font-bold">Actions</TableHead>}
             {visibleColumnsFields.map((column) => {
               if (!isColumnVisible(column.id, tablePreferences)) return null;
 
@@ -321,6 +325,9 @@ export function CollaborationsTable({
                 collaboration={collaboration}
                 tablePreferences={tablePreferences}
                 onEdit={onEdit}
+                canEdit={canEdit}
+                showActions={showActions}
+                onEditComment={onEditComment}
                 onDeleteConfirm={onDelete}
                 hiddenColumns={hiddenColumns}
                 currentUserName={currentUserName}

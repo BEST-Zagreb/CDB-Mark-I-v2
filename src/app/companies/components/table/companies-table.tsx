@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Company } from "@/types/company";
 import { type TablePreferences } from "@/types/table";
 import { isColumnVisible, getSortIcon } from "@/lib/table-utils";
@@ -34,6 +35,8 @@ export function CompaniesTable({
   onSortColumn,
 }: VirtualizedCompanyListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
+  const showActions = !isMobile || !!onEdit || !!onDelete;
 
   // Sort companies based on current sort field and direction
   const sortedCompanies = useMemo(() => {
@@ -101,8 +104,7 @@ export function CompaniesTable({
       <Table>
         <TableHeader className="bg-zinc-100">
           <TableRow>
-            {/* Actions - Always visible */}
-            <TableHead className="text-center font-bold">Actions</TableHead>
+            {showActions && <TableHead className="text-center font-bold">Actions</TableHead>}
             {COMPANY_FIELDS.map((column) => {
               if (!isColumnVisible(column.id, tablePreferences)) return null;
 
@@ -162,6 +164,7 @@ export function CompaniesTable({
                 key={company.id}
                 company={company}
                 tablePreferences={tablePreferences}
+                showActions={showActions}
                 onEdit={onEdit}
                 onDeleteConfirm={onDelete}
               />

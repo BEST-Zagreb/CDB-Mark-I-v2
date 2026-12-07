@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { User } from "@/types/user";
 import { type TablePreferences } from "@/types/table";
 import { isColumnVisible, getSortIcon } from "@/lib/table-utils";
@@ -32,6 +33,9 @@ export function UsersTable({
   onDelete,
   onSortColumn,
 }: UsersTableProps) {
+  const isMobile = useIsMobile();
+  const showActions = !isMobile || !!onEdit || !!onDelete;
+
   // Filter and sort users based on search query and preferences
   const filteredAndSortedUsers = useMemo(() => {
     // Filter by search query
@@ -152,7 +156,7 @@ export function UsersTable({
                 </TableHead>
               );
             })}
-            <TableHead className="text-center font-bold">Actions</TableHead>
+            {showActions && <TableHead className="text-center font-bold">Actions</TableHead>}
           </TableRow>
         </TableHeader>
 
@@ -162,6 +166,7 @@ export function UsersTable({
               key={user.id}
               user={user}
               tablePreferences={tablePreferences}
+              showActions={showActions}
               onEdit={onEdit}
               onDeleteConfirm={onDelete}
             />

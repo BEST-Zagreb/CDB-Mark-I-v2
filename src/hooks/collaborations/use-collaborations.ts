@@ -361,6 +361,7 @@ export function useBulkUpdateCollaborations() {
         contacted?: boolean;
         letter?: boolean;
         meeting?: boolean | null;
+      comment?: string | null;
       };
       appendComment?: string;
     }) => collaborationService.bulkUpdate(input),

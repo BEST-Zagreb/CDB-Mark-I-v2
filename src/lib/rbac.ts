@@ -107,6 +107,20 @@ export async function getResponsibleProjectIds(userId: string) {
   return rows.map((r) => r.projectId);
 }
 
+// Editing a company requires an assignment in a project the user still belongs to.
+export async function getEditableCompanyIds(userId: string, fullName: string) {
+  const rows = await db
+    .selectDistinct({ companyId: collaborations.companyId })
+    .from(collaborations)
+    .innerJoin(projectMembers, and(
+      eq(projectMembers.projectId, collaborations.projectId),
+      eq(projectMembers.appUserId, userId),
+      eq(projectMembers.role, TEAM_MEMBER_ROLE)
+    ))
+    .where(and(eq(collaborations.responsible, fullName), sql`${collaborations.companyId} IS NOT NULL`));
+  return rows.map(row => row.companyId).filter((id): id is number => typeof id === "number");
+}
+
 export async function getResponsibleCompanyIdsByFullName(fullName: string) {
   const rows = await db
     .selectDistinct({ companyId: collaborations.companyId })

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,8 @@ export default function CompanyDetailPage() {
   const rawId = params.id as string;
   const companyId = rawId ? parseInt(rawId) : 0;
   const isMobile = useIsMobile();
+  const { data: permissions } = usePermissions();
+  const canDelete = permissions?.isAdmin || permissions?.isResponsibleOnAnyProject;
 
   // Custom hooks for operations
   const companyOps = useCompanyDetailOperations(companyId);
@@ -111,13 +114,13 @@ export default function CompanyDetailPage() {
               {!isMobile && "Edit company"}
             </Button>
 
-            <Button
+            {canDelete && <Button
               onClick={() => handleDeleteCompany(company)}
               size={isMobile ? "icon" : "default"}
             >
               <Trash2 className="size-4" />
               {!isMobile && " Delete company"}
-            </Button>
+            </Button>}
           </div>
         </div>
 

@@ -15,6 +15,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 interface ProjectsTableRowProps {
   project: Project;
+  showActions: boolean;
   tablePreferences: TablePreferences;
   onEdit?: (project: Project) => void;
   onDeleteConfirm?: (projectId: number) => Promise<void>;
@@ -25,6 +26,7 @@ interface ProjectsTableRowProps {
 export const ProjectsTableRow = memo(function ProjectTableRow({
   project,
   tablePreferences,
+  showActions,
   onEdit,
   onDeleteConfirm,
   canEdit,
@@ -115,15 +117,14 @@ export const ProjectsTableRow = memo(function ProjectTableRow({
         );
       })}
 
-      {/* Actions - Always visible */}
-      <TableActions
+      {showActions && <TableActions
         item={project}
         onView={isMobile ? undefined : handleView}
         onEdit={onEdit}
         onDelete={onDeleteConfirm ? handleDelete : undefined}
         canEdit={canEdit}
         canDelete={canDelete}
-      />
+      />}
     </TableRow>
   );
 });

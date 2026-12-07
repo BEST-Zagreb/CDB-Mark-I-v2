@@ -76,6 +76,7 @@ type BulkSet = {
   contacted?: boolean;
   letter?: boolean;
   meeting?: boolean | null;
+  comment?: string | null;
 };
 
 type BulkUpdateBody = BulkIdsBody & {
@@ -325,7 +326,17 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: perms.error }, { status: perms.status });
     }
 
-    // Team members can only change: status/progress (successful/contacted/letter/meeting) and append comment.
+    if (body.set?.comment !== undefined && body.set.comment !== null && typeof body.set.comment !== "string") {
+      return NextResponse.json({ error: "Comment must be text or null" }, { status: 400 });
+    }
+    if (body.appendComment !== undefined && typeof body.appendComment !== "string") {
+      return NextResponse.json({ error: "Comment must be text" }, { status: 400 });
+    }
+    if (body.set?.comment !== undefined && body.appendComment !== undefined) {
+      return NextResponse.json({ error: "Choose either replacing or appending comments" }, { status: 400 });
+    }
+
+    // Team members may update progress/status and edit comments on their own rows.
     if (!perms.canManageAll) {
       const set = body.set ?? {};
       const setKeys = Object.keys(set);
@@ -334,6 +345,7 @@ export async function PUT(request: NextRequest) {
         "contacted",
         "letter",
         "meeting",
+        "comment",
       ]);
 
       const disallowedSetKeys = setKeys.filter((k) => !allowedSetKeys.has(k));
@@ -392,6 +404,9 @@ export async function PUT(request: NextRequest) {
     if (hasSet) {
       const updateSet: Record<string, unknown> = { updatedAt: now };
 
+      if (set?.comment !== undefined) {
+        updateSet.comment = set.comment?.trim() || null;
+      }
       if (set?.responsible !== undefined) {
         updateSet.responsible = set.responsible;
       }

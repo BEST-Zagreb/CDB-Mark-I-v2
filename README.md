@@ -28,11 +28,20 @@ The app uses a mix of **global** and **project-scoped** permissions:
    - Project responsible on at least one project: can see all rows in all projects.
    - Project team members (and are not responsible on any project): in project view they only see their own rows.
 
+- **Company edit buttons**
+   - Every company returned by the company list/detail API can be edited. The list and company detail page always show the edit button for a visible company.
+   - Non-admin team members need an assignment in a project they currently belong to; old assignments alone do not grant company visibility or editing.
+- **Collaboration edit buttons in all views** (company history, project and user tables)
+   - Admin: every row.
+   - Project responsible: rows from their own projects.
+   - Team member: rows in projects they belong to where they are the assigned responsible person.
+   - The rule uses the row's project, not the page from which it is opened.
+
 - **Collaboration manipulation within a project** (edit/delete/bulk/select)
    - Admin: everything.
    - Project responsible on this project: everything.
-   - Project responsible on other project: can only copy collaborations.
-   - Project team members: can only change status, progress and comment on their own rows
+   - Project responsible on another project: can copy collaborations; editing requires responsibility for this project or team membership plus row ownership.
+   - Project team members: can edit their own collaboration business fields and comments, including bulk comment replacement; cannot reassign or move rows
 
 #### Admin
 
@@ -50,17 +59,23 @@ The app uses a mix of **global** and **project-scoped** permissions:
   - can create/edit/delete (non-admin write access is enabled when responsible-any)
 - Collaborations:
   - can view all rows across all projects
-  - bulk actions: full CRUD + copy + bulk actions without restrictions
+  - on projects they lead: full CRUD + copy + bulk actions
   - in projects where they are only a team member: can select/edit only owned rows (`responsible == my fullName`)
 
 #### Project team member
 
 - Projects: can view only projects they belong to (`Project team member`)
-- Companies & Contacts: can view only companies/contacts for which they are responsible in a project.
+- Companies & Contacts: can view only companies/contacts for which they are responsible in a project. Members can edit assigned companies individually while they remain a member of the assigning project; company creation/deletion and contact writes retain their existing restrictions.
 - Users: no access (unless responsible-any; see above)
 - Collaborations (in projects where they are a team member):
    - can see only owned rows
-   - can change only status/progress and append comments, and only on owned rows
+   - can edit contact, priority, amount, type, future-contact preference, status/progress and comments on owned rows
+   - can append, replace or clear comments in bulk on owned rows; can also edit a comment directly from its table cell
+   - cannot reassign collaborations, move them to another company/project, delete rows, or change rows owned by someone else
+
+## Permission regression tests
+
+Run `pnpm test:permissions` to verify assigned-company editing, row ownership, comment replacement/clearing/appending, and denied cross-project access against a temporary local SQLite database. Production credentials and data are not used.
 
 ## Link
 
@@ -70,13 +85,13 @@ Deployed and available on [cdb.best.hr](https://cdb.best.hr)
 
 <p align="center">
   <img width="90%" src="https://github.com/user-attachments/assets/56afa2df-c77f-454a-93c7-34331ebc2a7d" alt="Company Database - Home page"/>
-  
+
   <img width="45%" src="https://github.com/user-attachments/assets/3ee9717a-4140-4c49-8fd4-765ba9dd7491" alt="Company Database - Projects"/>
 
   <img width="45%" src="https://github.com/user-attachments/assets/6ca24d56-63de-4167-bf97-24ebbbe8e0c9" alt="Company Database - Projects details"/>
 
   <img width="45%" src="https://github.com/user-attachments/assets/5d6ee205-2a60-4660-8530-36602c22dcf6" alt="Company Database - Companies"/>
-  
+
   <img width="45%" src="https://github.com/user-attachments/assets/f670ec65-b195-42d4-9315-aa0417e46db8" alt="Company Database - Company details"/>
 
   <img width="45%" src="https://github.com/user-attachments/assets/5f767958-e859-45ed-a1af-65856fd3d21c" alt="Company Database - User details"/>

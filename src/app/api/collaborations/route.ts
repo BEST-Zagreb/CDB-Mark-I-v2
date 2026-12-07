@@ -12,7 +12,7 @@ import { Collaboration, CollaborationFormData } from "@/types/collaboration";
 import {
   getAuthContext,
   getProjectRole,
-  getResponsibleCompanyIdsByFullName,
+  getEditableCompanyIds,
   isResponsibleOnAnyProject,
   RESPONSIBLE_ROLE,
   TEAM_MEMBER_ROLE,
@@ -70,8 +70,8 @@ export async function GET(request: NextRequest) {
       if (companyId) {
         const cid = parseInt(companyId);
         if (!Number.isNaN(cid)) {
-          const allowedCompanies = await getResponsibleCompanyIdsByFullName(
-            ctx.fullName
+          const allowedCompanies = await getEditableCompanyIds(
+            ctx.userId, ctx.fullName
           );
           if (!allowedCompanies.includes(cid)) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });

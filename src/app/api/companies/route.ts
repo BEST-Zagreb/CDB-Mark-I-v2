@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { companies, collaborations } from "@/db/schema";
 import { eq, asc, and, sql, inArray } from "drizzle-orm";
 import { companySchema, type Company } from "@/types/company";
-import { getAuthContext, getResponsibleCompanyIdsByFullName, isResponsibleOnAnyProject } from "@/lib/rbac";
+import { getAuthContext, getEditableCompanyIds, isResponsibleOnAnyProject } from "@/lib/rbac";
 
 async function companyHasDoNotContact(companyId: number) {
   const result = await db
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     let allowedCompanyIds: number[] | null = null;
     if (!responsibleAny) {
-      allowedCompanyIds = await getResponsibleCompanyIdsByFullName(ctx.fullName);
+      allowedCompanyIds = await getEditableCompanyIds(ctx.userId, ctx.fullName);
       if (allowedCompanyIds.length === 0) {
         return NextResponse.json([]);
       }

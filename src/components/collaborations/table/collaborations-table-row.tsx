@@ -3,6 +3,7 @@
 import { memo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useDeleteAlert } from "@/contexts/delete-alert-context";
+import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,6 +24,7 @@ import {
   BadgeX,
   ShieldAlert,
   ClockAlert,
+  Pencil,
 } from "lucide-react";
 import { COLLABORATION_FIELDS } from "@/config/collaboration-fields";
 import { Collaboration } from "@/types/collaboration";
@@ -37,6 +39,9 @@ interface CollaborationsTableRowProps {
   };
   tablePreferences: TablePreferences;
   onEdit?: (collaboration: Collaboration) => void;
+  canEdit: (collaboration: Collaboration) => boolean;
+  showActions: boolean;
+  onEditComment?: (collaboration: Collaboration) => void;
   onDeleteConfirm?: (collaborationId: number) => Promise<void>;
   hiddenColumns?: string[];
   currentUserName?: string;
@@ -54,6 +59,9 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
   collaboration,
   tablePreferences,
   onEdit,
+  canEdit: canEditRow,
+  showActions,
+  onEditComment,
   onDeleteConfirm,
   hiddenColumns = [],
   currentUserName,
@@ -67,10 +75,8 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
   const canSelectRow =
     !currentUserName || collaboration.responsible === currentUserName;
 
-  // Check if the current user can edit/delete this collaboration
-  // User can edit if they're the responsible person, or if no currentUserName is passed (admin view)
-  const canEdit =
-    !currentUserName || collaboration.responsible === currentUserName;
+  // Editing is based on this collaboration's project, regardless of the parent page.
+  const canEdit = canEditRow(collaboration);
 
   // Memoize the delete handler to prevent recreation
   const handleDelete = useCallback(
@@ -124,13 +130,12 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
         </TableCell>
       )}
 
-      {/* Actions - Always visible */}
-      <TableActions
+      {showActions && <TableActions
         item={collaboration}
         onEdit={canEdit ? onEdit : undefined}
         onDelete={canEdit && onDeleteConfirm ? handleDelete : undefined}
-      />
-      
+      />}
+
       {COLLABORATION_FIELDS.filter(
         (field) => !hiddenColumns.includes(field.id)
       ).map((column) => {
@@ -348,6 +353,7 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
               key={column.id}
               className={`${column.center ? "text-center" : ""}`}
             >
+              <div className="flex items-center gap-2">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -363,6 +369,14 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
+              {canEdit && onEditComment && (
+                <Button variant="ghost" size="icon" className="size-7 shrink-0"
+                  aria-label={`Edit comment for ${collaboration.companyName || "collaboration"}`}
+                  onClick={() => onEditComment(collaboration)}>
+                  <Pencil className="size-3.5" />
+                </Button>
+              )}
+              </div>
             </TableCell>
           );
         } else if (column.id === "responsible") {
@@ -441,7 +455,7 @@ export const CollaborationsTableRow = memo(function CollaborationTableRow({
         );
       })}
 
-      
+
     </TableRow>
   );
 });

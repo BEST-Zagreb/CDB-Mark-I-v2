@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { companies, collaborations } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { updateCompanySchema, type Company } from "@/types/company";
-import { getAuthContext, getResponsibleCompanyIdsByFullName, isResponsibleOnAnyProject } from "@/lib/rbac";
+import { getAuthContext, getEditableCompanyIds, isResponsibleOnAnyProject } from "@/lib/rbac";
 
 async function companyHasDoNotContact(companyId: number) {
   const result = await db
@@ -47,7 +47,7 @@ export async function GET(
       : await isResponsibleOnAnyProject(ctx.userId);
 
     if (!responsibleAny) {
-      const allowed = await getResponsibleCompanyIdsByFullName(ctx.fullName);
+      const allowed = await getEditableCompanyIds(ctx.userId, ctx.fullName);
       if (!allowed.includes(companyId)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
@@ -126,7 +126,10 @@ export async function PUT(
       : await isResponsibleOnAnyProject(ctx.userId);
 
     if (!responsibleAny) {
-      return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
+      const editableIds = await getEditableCompanyIds(ctx.userId, ctx.fullName);
+      if (!editableIds.includes(companyId)) {
+        return NextResponse.json({ error: "Insufficient permissions" }, { status: 403 });
+      }
     }
 
     const body = await request.json();

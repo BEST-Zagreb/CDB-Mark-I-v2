@@ -22,6 +22,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 interface UsersTableRowProps {
   user: User;
+  showActions: boolean;
   tablePreferences: TablePreferences;
   onEdit?: (user: User) => void;
   onDeleteConfirm?: (userId: string) => Promise<void>;
@@ -30,6 +31,7 @@ interface UsersTableRowProps {
 export const UsersTableRow = memo(function UsersTableRow({
   user,
   tablePreferences,
+  showActions,
   onEdit,
   onDeleteConfirm,
 }: UsersTableRowProps) {
@@ -168,13 +170,12 @@ export const UsersTableRow = memo(function UsersTableRow({
         </TableCell>
       )}
 
-      {/* Actions - Always visible */}
-      <TableActions
+      {showActions && <TableActions
         item={user}
         onView={isMobile ? undefined : handleView}
         onEdit={onEdit}
         onDelete={onDeleteConfirm ? handleDelete : undefined}
-      />
+      />}
     </TableRow>
   );
 });

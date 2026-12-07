@@ -14,6 +14,7 @@ import {
   Pickaxe,
   ListChecks,
   MessageSquarePlus,
+  MessageSquareText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,6 +52,7 @@ import {
   useBulkUpdateCollaborations,
 } from "@/hooks/collaborations/use-collaborations";
 import {
+  Collaboration,
   CollaborationFormData,
   BulkCollaborationFormData,
   CopyCollaborationFormData,
@@ -66,6 +68,7 @@ import { useIsProjectResponsible } from "@/app/projects/[id]/hooks/use-is-projec
 import { useSession } from "@/lib/auth-client";
 import { useDeleteAlert } from "@/contexts/delete-alert-context";
 import { usePermissions } from "@/hooks/use-permissions";
+import { canEditCollaboration } from "@/lib/edit-permissions";
 import {
   Dialog,
   DialogContent,
@@ -177,7 +180,7 @@ export function CollaborationsSection() {
   const canBulkPriority = canManageAll;
   const canBulkStatus = canManageAll || isTeamMemberOnThisProject;
   const canBulkProgress = canManageAll || isTeamMemberOnThisProject;
-  const canBulkAppendComment = canManageAll || isTeamMemberOnThisProject;
+  const canBulkEditComment = canManageAll || isTeamMemberOnThisProject;
 
   const canUseBulkActions =
     pageType === "projects" &&
@@ -186,7 +189,7 @@ export function CollaborationsSection() {
       canBulkPriority ||
       canBulkStatus ||
       canBulkProgress ||
-      canBulkAppendComment);
+      canBulkEditComment);
 
   const canLogCollaboration =
     isAdmin || (pageType === "projects" ? isResponsible : responsibleAny);
@@ -208,7 +211,22 @@ export function CollaborationsSection() {
   });
 
   const [commentDialogOpen, setCommentDialogOpen] = useState(false);
-  const [appendComment, setAppendComment] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [commentMode, setCommentMode] = useState<"append" | "replace">("append");
+  const [commentTarget, setCommentTarget] = useState<Collaboration | null>(null);
+  const openBulkComment = (mode: "append" | "replace") => {
+    setCommentTarget(null);
+    setCommentMode(mode);
+    setCommentText("");
+    setCommentDialogOpen(true);
+  };
+  const openEditComment = (collaboration: Collaboration) => {
+    if (!canEditCollaboration(permissions, collaboration)) return;
+    setCommentTarget(collaboration);
+    setCommentMode("replace");
+    setCommentText(collaboration.comment ?? "");
+    setCommentDialogOpen(true);
+  };
 
   const runBulkDelete = () => {
     if (pageType !== "projects" || selectedCount === 0) return;
@@ -264,15 +282,17 @@ export function CollaborationsSection() {
     setProgressDialogOpen(false);
   };
 
-  const runBulkAppendComment = async () => {
-    if (pageType !== "projects" || selectedCount === 0) return;
-    if (!appendComment.trim()) return;
+  const saveComments = async () => {
+    if (!commentTarget && (pageType !== "projects" || selectedCount === 0)) return;
+    if (commentMode === "append" && !commentText.trim()) return;
     await bulkUpdate.mutateAsync({
-      projectId,
-      ids: selectedIdList,
-      appendComment: appendComment.trim(),
+      projectId: commentTarget?.projectId ?? projectId,
+      ids: commentTarget ? [commentTarget.id] : selectedIdList,
+      ...(commentMode === "append"
+        ? { appendComment: commentText.trim() }
+        : { set: { comment: commentText } }),
     });
-    setAppendComment("");
+    setCommentText("");
     setCommentDialogOpen(false);
   };
 
@@ -321,12 +341,12 @@ export function CollaborationsSection() {
           responsible: editingCollaboration.responsible || "",
           comment: editingCollaboration.comment || "",
           contacted: editingCollaboration.contacted,
-          successful: editingCollaboration.successful || undefined,
+          successful: editingCollaboration.successful,
           letter: editingCollaboration.letter,
-          meeting: editingCollaboration.meeting || undefined,
+          meeting: editingCollaboration.meeting ?? undefined,
           priority: editingCollaboration.priority,
           amount: editingCollaboration.amount || undefined,
-          contactInFuture: editingCollaboration.contactInFuture || undefined,
+          contactInFuture: editingCollaboration.contactInFuture ?? undefined,
           type: editingCollaboration.type as
             | "Financial"
             | "Material"
@@ -482,14 +502,23 @@ export function CollaborationsSection() {
                         </DropdownMenuItem>
                       )}
 
-                      {canBulkAppendComment && (
+                      {canBulkEditComment && (
+                        <>
                         <DropdownMenuItem
-                          onClick={() => setCommentDialogOpen(true)}
+                          onClick={() => openBulkComment("replace")}
+                          className="cursor-pointer"
+                        >
+                          <MessageSquareText className="mr-2 h-4 w-4" />
+                          Edit comments
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => openBulkComment("append")}
                           className="cursor-pointer"
                         >
                           <MessageSquarePlus className="mr-2 h-4 w-4" />
                           Append comment
                         </DropdownMenuItem>
+                        </>
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -566,7 +595,9 @@ export function CollaborationsSection() {
               collaborations={collaborations}
               searchQuery={searchQuery}
               tablePreferences={tablePreferences}
-              onEdit={canEditDeleteCollaboration ? handleEditCollaboration : undefined}
+              onEdit={handleEditCollaboration}
+              canEdit={(collaboration) => canEditCollaboration(permissions, collaboration)}
+              onEditComment={openEditComment}
               onDelete={canEditDeleteCollaboration ? handleDeleteCollaboration : undefined}
               onSortColumn={handleSortColumn}
               hiddenColumns={hiddenColumns}
@@ -638,20 +669,25 @@ export function CollaborationsSection() {
         </DialogContent>
       </Dialog>
 
-      {/* Bulk append comment dialog */}
+      {/* Edit one comment or append/replace comments on selected rows. */}
       <Dialog open={commentDialogOpen} onOpenChange={setCommentDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Append comment</DialogTitle>
+            <DialogTitle>{commentTarget ? "Edit comment" : commentMode === "append" ? "Append comment" : "Edit comments"}</DialogTitle>
             <DialogDescription>
-              Adds a new line of comment to each selected row.
+              {commentTarget
+                ? `Edit the comment for ${commentTarget.companyName || "this collaboration"}. Leave empty to clear it.`
+                : commentMode === "append"
+                  ? `Adds a new line to ${selectedCount} selected comments.`
+                  : `Replaces the comments on ${selectedCount} selected rows. Leave empty to clear them.`}
             </DialogDescription>
           </DialogHeader>
 
           <Textarea
-            value={appendComment}
-            onChange={(e) => setAppendComment(e.target.value)}
-            placeholder="Enter comment to append..."
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder={commentMode === "append" ? "Enter comment to append..." : "Enter the updated comment..."}
+            aria-label="Comment"
           />
 
           <DialogFooter>
@@ -659,8 +695,8 @@ export function CollaborationsSection() {
               Cancel
             </Button>
             <Button
-              onClick={runBulkAppendComment}
-              disabled={bulkUpdate.isPending || !appendComment.trim()}
+              onClick={saveComments}
+              disabled={bulkUpdate.isPending || (commentMode === "append" && !commentText.trim()) || (!commentTarget && selectedCount === 0)}
             >
               Apply
             </Button>
@@ -683,6 +719,8 @@ export function CollaborationsSection() {
             projectId={pageType === "projects" ? (id as number) : undefined}
             onSubmit={formProps.onSubmit}
             isLoading={formProps.isLoading}
+            lockResponsible={!!editingCollaboration && !permissions?.isAdmin &&
+              !permissions?.responsibleProjectIds.includes(editingCollaboration.projectId)}
           />
         )}
       </FormDialog>

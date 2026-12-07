@@ -124,15 +124,14 @@ export default function CompaniesPage() {
             companies={companies}
             searchQuery={searchQuery}
             tablePreferences={tablePreferences}
-            onEdit={canManageCompanies ? handleEditCompany : undefined}
+            onEdit={handleEditCompany}
             onDelete={canManageCompanies ? handleDeleteCompany : undefined}
             onSortColumn={handleSortColumn}
           />
         )}
       </div>
 
-      {canManageCompanies && (
-        <FormDialog<CompanyFormData>
+      <FormDialog<CompanyFormData>
           open={dialogOpen}
           onOpenChange={setDialogOpen}
           entity="Company"
@@ -148,7 +147,6 @@ export default function CompaniesPage() {
             />
           )}
         </FormDialog>
-      )}
 
       {canManageCompanies && (
         <BulkCompaniesDialog

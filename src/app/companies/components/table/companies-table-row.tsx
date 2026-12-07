@@ -22,6 +22,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 interface CompaniesTableRowProps {
   company: Company;
+  showActions: boolean;
   tablePreferences: TablePreferences;
   onEdit?: (company: Company) => void;
   onDeleteConfirm?: (companyId: number) => Promise<void>;
@@ -30,6 +31,7 @@ interface CompaniesTableRowProps {
 export const CompaniesTableRow = memo(function CompanyTableRow({
   company,
   tablePreferences,
+  showActions,
   onEdit,
   onDeleteConfirm,
 }: CompaniesTableRowProps) {
@@ -63,13 +65,12 @@ export const CompaniesTableRow = memo(function CompanyTableRow({
         company.hasDoNotContact ? "bg-orange-50 text-muted-foreground" : ""
       }
     >
-      {/* Actions - Always visible */}
-      <TableActions
+      {showActions && <TableActions
         item={company}
         onView={isMobile ? undefined : handleView}
         onEdit={onEdit}
         onDelete={onDeleteConfirm ? handleDelete : undefined}
-      />
+      />}
 
       {COMPANY_FIELDS.map((column) => {
         if (!isColumnVisible(column.id, tablePreferences) && !column.required)

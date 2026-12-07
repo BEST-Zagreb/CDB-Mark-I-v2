@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { collaborations, companies, people, appUsers } from "@/db/schema";
-import { eq } from "drizzle-orm";
-import { Collaboration, CollaborationFormData } from "@/types/collaboration";
+import { and, eq } from "drizzle-orm";
+import { Collaboration, collaborationSchema } from "@/types/collaboration";
 import {
   getAuthContext,
   getProjectRole,
@@ -178,35 +178,29 @@ export async function PUT(
         if (!existing.responsible || existing.responsible !== ctx.fullName) {
           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
-        // team members: allow only status/progress + comment
+        // Assigned team members may edit business fields, but not move or reassign a row.
         isLimitedTeamMember = true;
       } else {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
 
-    const data: CollaborationFormData = await request.json();
+    const parsed = collaborationSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid collaboration data", details: parsed.error.issues }, { status: 400 });
+    }
+    const data = parsed.data;
     const now = new Date().toISOString();
 
     if (isLimitedTeamMember) {
       const sameCompany = (data.companyId ?? null) === (existing.companyId ?? null);
       const sameProject = (data.projectId ?? null) === (existing.projectId ?? null);
-      const sameContact = (data.contactId ?? null) === (existing.personId ?? null);
-      const sameResponsible = (data.responsible ?? null) === (existing.responsible ?? null);
-      const samePriority = (data.priority ?? null) === (existing.priority ?? null);
-      const sameAmount = (data.amount ?? null) === (existing.amount ?? null);
-      const sameContactInFuture = (data.contactInFuture ?? null) === (existing.contactInFuture ?? null);
-      const sameType = (data.type ?? null) === (existing.type ?? null);
+      const sameResponsible = (data.responsible || null) === (existing.responsible || null);
 
       if (
         !sameCompany ||
         !sameProject ||
-        !sameContact ||
-        !sameResponsible ||
-        !samePriority ||
-        !sameAmount ||
-        !sameContactInFuture ||
-        !sameType
+        !sameResponsible
       ) {
         return NextResponse.json(
           { error: "Insufficient permissions" },
@@ -215,14 +209,20 @@ export async function PUT(
       }
     }
 
+    if (data.contactId !== undefined) {
+      const [companyContact] = await db.select({ id: people.id }).from(people)
+        .where(and(eq(people.id, data.contactId), eq(people.companyId, data.companyId))).limit(1);
+      if (!companyContact) {
+        return NextResponse.json({ error: "Contact must belong to the selected company" }, { status: 400 });
+      }
+    }
+
     const result = await db
       .update(collaborations)
       .set({
         companyId: isLimitedTeamMember ? (existing.companyId ?? null) : data.companyId,
         projectId: isLimitedTeamMember ? (existing.projectId ?? null) : data.projectId,
-        personId: isLimitedTeamMember
-          ? (existing.personId ?? null)
-          : data.contactId || null,
+        personId: data.contactId ?? null,
         responsible: isLimitedTeamMember
           ? (existing.responsible ?? null)
           : data.responsible || null,
@@ -236,16 +236,14 @@ export async function PUT(
             : 0,
         letter: data.letter ? 1 : 0,
         meeting: data.meeting !== undefined ? (data.meeting ? 1 : 0) : null,
-        priority: isLimitedTeamMember ? (existing.priority ?? null) : data.priority,
-        amount: isLimitedTeamMember ? (existing.amount ?? null) : data.amount || null,
-        contactInFuture: isLimitedTeamMember
-          ? (existing.contactInFuture ?? null)
-          : data.contactInFuture !== undefined
+        priority: data.priority,
+        amount: data.amount ?? null,
+        contactInFuture: data.contactInFuture !== undefined
           ? data.contactInFuture
             ? 1
             : 0
           : null,
-        type: isLimitedTeamMember ? (existing.type ?? null) : data.type ?? null,
+        type: data.type ?? null,
         updatedAt: now,
       })
       .where(eq(collaborations.id, collaborationId))

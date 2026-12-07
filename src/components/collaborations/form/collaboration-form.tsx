@@ -41,6 +41,7 @@ interface CollaborationFormProps {
   companyId?: number;
   onSubmit: (data: CollaborationFormData) => Promise<void>;
   isLoading?: boolean;
+  lockResponsible?: boolean;
 }
 
 export function CollaborationForm({
@@ -49,6 +50,7 @@ export function CollaborationForm({
   companyId,
   onSubmit,
   isLoading = false,
+  lockResponsible = false,
 }: CollaborationFormProps) {
   const form = useForm<CollaborationFormData>({
     resolver: zodResolver(collaborationSchema),
@@ -95,7 +97,7 @@ export function CollaborationForm({
         comment: initialData.comment || "",
         contacted: initialData.contacted,
         letter: initialData.letter,
-        meeting: initialData.meeting || undefined,
+        meeting: initialData.meeting ?? undefined,
         successful:
           initialData.successful === true
             ? true
@@ -104,7 +106,7 @@ export function CollaborationForm({
             : null,
         priority: initialData.priority,
         amount: initialData.amount || undefined,
-        contactInFuture: initialData.contactInFuture || undefined,
+        contactInFuture: initialData.contactInFuture ?? undefined,
         type: initialData.type as
           | "Financial"
           | "Material"
@@ -306,6 +308,7 @@ export function CollaborationForm({
                   onValueChange={field.onChange}
                   placeholder="Search or enter responsible person name"
                   projectId={selectedProjectId}
+                  disabled={lockResponsible}
                 />
               </FormControl>
               <FormMessage />
